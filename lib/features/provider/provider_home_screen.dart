@@ -73,6 +73,11 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
               label: const Text('Customer Mode'),
             ),
           IconButton(
+            icon: const Icon(Icons.notifications_outlined),
+            tooltip: 'Notifications',
+            onPressed: () => context.push('/notifications'),
+          ),
+          IconButton(
             icon: const Icon(Icons.logout_outlined),
             onPressed: () =>
                 ref.read(authControllerProvider.notifier).signOut(),
@@ -329,7 +334,7 @@ class _OfferedJobBanner extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'A customer booking matching your trade has been assigned to you by NexHelp dispatch.',
+            'A customer booking matching your trade has been assigned to you by Kwick dispatch.',
             style: AppTextStyles.bodyMedium,
           ),
           const SizedBox(height: AppSpacing.md),

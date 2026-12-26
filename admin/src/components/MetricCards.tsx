@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
-import { Clock, CheckCircle2, UserCheck, Activity } from 'lucide-react';
-import { AdminMetrics } from '../types';
+import { Clock, CheckCircle2, UserCheck, Activity, IndianRupee } from 'lucide-react';
+import type { AdminMetrics } from '../types';
+import { formatINR } from '../lib/supabase';
 
 interface MetricCardsProps {
   metrics: AdminMetrics;
@@ -11,63 +12,72 @@ interface MetricCardsProps {
 export default function MetricCards({ metrics }: MetricCardsProps) {
   const cards = [
     {
-      title: 'Requests Awaiting Dispatch',
-      value: metrics.pending_requests + metrics.matched_requests,
-      subtext: 'Pilot Pincode 560102',
+      title: 'Awaiting Dispatch',
+      value: String(metrics.pending_requests),
+      subtext: 'Requested / reviewing',
       icon: Clock,
       color: 'text-amber-600',
       bgColor: 'bg-amber-50',
       borderColor: 'border-amber-200',
     },
     {
-      title: 'Active Jobs In Progress',
-      value: metrics.active_jobs,
-      subtext: 'Assigned or currently underway',
+      title: 'Active Jobs',
+      value: String(metrics.active_jobs),
+      subtext: 'Assigned to in progress',
       icon: Activity,
       color: 'text-blue-600',
       bgColor: 'bg-blue-50',
       borderColor: 'border-blue-200',
     },
     {
-      title: 'Verified Partners On-Field',
-      value: metrics.verified_providers,
-      subtext: `${metrics.pending_verifications} awaiting document audit`,
+      title: 'Verified Partners',
+      value: String(metrics.verified_providers),
+      subtext: `${metrics.pending_verifications} pending KYC`,
       icon: UserCheck,
       color: 'text-emerald-600',
       bgColor: 'bg-emerald-50',
       borderColor: 'border-emerald-200',
     },
     {
-      title: 'Jobs Completed Today',
-      value: metrics.completed_today,
-      subtext: '100% verified pilot delivery',
+      title: 'Completed Jobs',
+      value: String(metrics.completed_jobs),
+      subtext: `GMV ${formatINR(metrics.gmv_minor)}`,
       icon: CheckCircle2,
       color: 'text-indigo-600',
       bgColor: 'bg-indigo-50',
       borderColor: 'border-indigo-200',
     },
+    {
+      title: 'Kwick Revenue',
+      value: formatINR(metrics.platform_revenue_minor),
+      subtext: 'Platform commission captured',
+      icon: IndianRupee,
+      color: 'text-teal-700',
+      bgColor: 'bg-teal-50',
+      borderColor: 'border-teal-200',
+    },
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-      {cards.map((card, idx) => {
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+      {cards.map((card) => {
         const Icon = card.icon;
         return (
           <div
-            key={idx}
-            className={`p-5 rounded-xl border ${card.borderColor} bg-white shadow-xs flex items-center justify-between`}
+            key={card.title}
+            className={`p-4 rounded-xl border ${card.borderColor} bg-white shadow-xs flex items-center justify-between`}
           >
-            <div>
-              <p className="text-xs font-medium text-zinc-500 uppercase tracking-wider">
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-zinc-500 uppercase tracking-wider truncate">
                 {card.title}
               </p>
-              <p className="text-2xl sm:text-3xl font-extrabold text-zinc-900 mt-1">
+              <p className="text-xl sm:text-2xl font-extrabold text-zinc-900 mt-1 truncate">
                 {card.value}
               </p>
-              <p className="text-xs text-zinc-500 mt-1">{card.subtext}</p>
+              <p className="text-[11px] text-zinc-500 mt-0.5 truncate">{card.subtext}</p>
             </div>
-            <div className={`p-3 rounded-lg ${card.bgColor} ${card.color}`}>
-              <Icon className="w-6 h-6" />
+            <div className={`p-2.5 rounded-lg ${card.bgColor} ${card.color} shrink-0 ml-2`}>
+              <Icon className="w-5 h-5" />
             </div>
           </div>
         );

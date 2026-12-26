@@ -6,7 +6,6 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utilities/currency_formatter.dart';
 import '../../../core/utilities/date_formatter.dart';
-import '../../../shared/models/assignment.dart';
 import '../../../shared/models/service_request.dart';
 import '../../../shared/services/supabase_service.dart';
 import '../../../shared/widgets/confirmation_dialog.dart';
@@ -75,9 +74,6 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final requestAsync = ref.watch(requestDetailsProvider(widget.orderId));
-    final assignmentAsync = ref.watch(
-      requestAssignmentProvider(widget.orderId),
-    );
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -89,6 +85,9 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen> {
             onPressed: () {
               ref.invalidate(requestDetailsProvider(widget.orderId));
               ref.invalidate(requestAssignmentProvider(widget.orderId));
+              ref.invalidate(
+                requestCounterpartyContactProvider(widget.orderId),
+              );
             },
           ),
         ],
@@ -143,82 +142,85 @@ class _OrderDetailsScreenState extends ConsumerState<OrderDetailsScreen> {
                 _OrderProgressTracker(status: req.status),
                 const SizedBox(height: AppSpacing.md),
 
-                // Assigned Provider Card (if assigned)
-                assignmentAsync.when(
-                  data: (assignment) {
-                    if (assignment is! Assignment) {
-                      return const SizedBox.shrink();
-                    }
-                    return Card(
-                      child: Padding(
-                        padding: AppSpacing.paddingCard,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Assigned Professional',
-                              style: AppTextStyles.headingSmall,
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-                            Row(
+                // Assigned Provider Card (uses SECURITY DEFINER counterparty RPC)
+                ref
+                    .watch(requestCounterpartyContactProvider(widget.orderId))
+                    .when(
+                      data: (contact) {
+                        if (contact == null ||
+                            (contact['full_name'] ?? '').isEmpty) {
+                          return const SizedBox.shrink();
+                        }
+                        return Card(
+                          child: Padding(
+                            padding: AppSpacing.paddingCard,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                CircleAvatar(
-                                  backgroundColor: AppColors.primary.withValues(
-                                    alpha: 0.1,
-                                  ),
-                                  child: const Icon(
-                                    Icons.person,
-                                    color: AppColors.primary,
-                                  ),
+                                Text(
+                                  'Assigned Professional',
+                                  style: AppTextStyles.headingSmall,
                                 ),
-                                const SizedBox(width: AppSpacing.md),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        assignment.providerName ??
-                                            'Assigned Pro',
-                                        style: AppTextStyles.bodyLarge.copyWith(
+                                const SizedBox(height: AppSpacing.sm),
+                                Row(
+                                  children: [
+                                    CircleAvatar(
+                                      backgroundColor: AppColors.primary
+                                          .withValues(alpha: 0.1),
+                                      child: const Icon(
+                                        Icons.person,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.md),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            contact['full_name']!,
+                                            style: AppTextStyles.bodyLarge
+                                                .copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                          if ((contact['phone'] ?? '')
+                                              .isNotEmpty)
+                                            Text(
+                                              'Phone: ${contact['phone']}',
+                                              style: AppTextStyles.bodyMedium,
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8.0,
+                                        vertical: 4.0,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.successBackground,
+                                        borderRadius: AppSpacing.roundedSm,
+                                      ),
+                                      child: Text(
+                                        'Verified',
+                                        style: AppTextStyles.bodySmall.copyWith(
+                                          color: AppColors.success,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
-                                      if (assignment.providerPhone != null)
-                                        Text(
-                                          'Phone: ${assignment.providerPhone}',
-                                          style: AppTextStyles.bodyMedium,
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8.0,
-                                    vertical: 4.0,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.successBackground,
-                                    borderRadius: AppSpacing.roundedSm,
-                                  ),
-                                  child: Text(
-                                    'Verified',
-                                    style: AppTextStyles.bodySmall.copyWith(
-                                      color: AppColors.success,
-                                      fontWeight: FontWeight.w600,
                                     ),
-                                  ),
+                                  ],
                                 ),
                               ],
                             ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                  loading: () => const SizedBox.shrink(),
-                  error: (err, stack) => const SizedBox.shrink(),
-                ),
+                          ),
+                        );
+                      },
+                      loading: () => const SizedBox.shrink(),
+                      error: (_, _) => const SizedBox.shrink(),
+                    ),
                 const SizedBox(height: AppSpacing.md),
 
                 // Service Address & Details Card
@@ -387,19 +389,18 @@ class _OrderProgressTracker extends StatelessWidget {
   int get _stepIndex {
     switch (status) {
       case OrderStatus.requested:
-        return 0;
       case OrderStatus.reviewing:
-        return 1;
+        return 0;
       case OrderStatus.assigned:
-        return 2;
+        return 1;
       case OrderStatus.accepted:
-        return 3;
+        return 2;
       case OrderStatus.travelling:
-        return 4;
+        return 3;
       case OrderStatus.inProgress:
-        return 5;
+        return 4;
       case OrderStatus.completed:
-        return 6;
+        return 5;
       case OrderStatus.cancelled:
       case OrderStatus.disputed:
         return -1;

@@ -2,7 +2,7 @@
 class AppConfig {
   AppConfig._();
 
-  static const String appName = 'NexHelp';
+  static const String appName = 'Kwick';
   static const String appTagline = 'Trusted Local Home Services';
 
   // Supabase Configuration

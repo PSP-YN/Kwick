@@ -53,8 +53,13 @@ final authControllerProvider = NotifierProvider<AuthController, AuthState>(
 class AuthController extends Notifier<AuthState> {
   SupabaseService get _supabase => ref.read(supabaseServiceProvider);
 
+  StreamSubscription<dynamic>? _authSub;
+
   @override
   AuthState build() {
+    ref.onDispose(() {
+      _authSub?.cancel();
+    });
     Future.microtask(() => _init());
     return const AuthState();
   }
@@ -67,7 +72,8 @@ class AuthController extends Notifier<AuthState> {
       state = state.copyWith(status: AuthStatus.unauthenticated);
     }
 
-    _supabase.authStateChanges.listen((data) {
+    _authSub?.cancel();
+    _authSub = _supabase.authStateChanges.listen((data) {
       if (data.session == null) {
         state = const AuthState(status: AuthStatus.unauthenticated);
       } else {

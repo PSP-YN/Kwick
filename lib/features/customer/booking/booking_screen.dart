@@ -5,6 +5,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utilities/currency_formatter.dart';
 import '../../../core/utilities/date_formatter.dart';
 import '../../../core/validation/validators.dart';
 import '../../../shared/services/supabase_service.dart';
@@ -162,7 +163,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Text(
-                          'NexHelp pilot is operating in Bengaluru South (${AppConfig.pilotPincode} HSR/Koramangala).',
+                          'Kwick pilot is operating in Bengaluru South (${AppConfig.pilotPincode} HSR/Koramangala).',
                           style: AppTextStyles.bodySmall.copyWith(
                             color: AppColors.info,
                           ),
@@ -270,6 +271,62 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                   loading: () => const LoadingIndicator(),
                   error: (e, _) => Text('Failed to load categories: $e'),
                 ),
+                if (_selectedCategoryId != null)
+                  ref
+                      .watch(serviceCatalogProvider(_selectedCategoryId!))
+                      .when(
+                        data: (items) {
+                          if (items.isEmpty) return const SizedBox.shrink();
+                          return Padding(
+                            padding: const EdgeInsets.only(top: AppSpacing.sm),
+                            child: Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(12.0),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Transparent Rate Card',
+                                      style: AppTextStyles.label,
+                                    ),
+                                    const SizedBox(height: AppSpacing.xs),
+                                    ...items.map(
+                                      (item) => Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 4.0,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                item.title,
+                                                style: AppTextStyles.bodySmall,
+                                              ),
+                                            ),
+                                            Text(
+                                              CurrencyFormatter.formatPaise(
+                                                item.basePriceMinor,
+                                                includeDecimals: false,
+                                              ),
+                                              style: AppTextStyles.bodySmall
+                                                  .copyWith(
+                                                    fontWeight: FontWeight.w700,
+                                                    color: AppColors.primary,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                        loading: () => const SizedBox.shrink(),
+                        error: (_, _) => const SizedBox.shrink(),
+                      ),
                 const SizedBox(height: AppSpacing.md),
 
                 // Problem Description

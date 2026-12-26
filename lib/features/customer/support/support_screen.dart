@@ -181,6 +181,97 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: AppSpacing.lg),
+                Card(
+                  child: Padding(
+                    padding: AppSpacing.paddingCard,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Privacy & Account Deletion',
+                          style: AppTextStyles.headingSmall,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Under DPDP Act 2023 and store policies, you can request permanent deletion of your Kwick account.',
+                          style: AppTextStyles.bodySmall,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        OutlinedButton.icon(
+                          onPressed: _isSubmitting
+                              ? null
+                              : () async {
+                                  final messenger = ScaffoldMessenger.of(
+                                    context,
+                                  );
+                                  final supabase = ref.read(
+                                    supabaseServiceProvider,
+                                  );
+                                  final authNotifier = ref.read(
+                                    authControllerProvider.notifier,
+                                  );
+                                  final confirmed = await showDialog<bool>(
+                                    context: context,
+                                    builder: (ctx) => AlertDialog(
+                                      title: const Text(
+                                        'Request Account Deletion?',
+                                      ),
+                                      content: const Text(
+                                        'Your account will be marked deletion_pending and active push tokens will be revoked.',
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(ctx, false),
+                                          child: const Text('Cancel'),
+                                        ),
+                                        ElevatedButton(
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: AppColors.error,
+                                          ),
+                                          onPressed: () =>
+                                              Navigator.pop(ctx, true),
+                                          child: const Text('Request Deletion'),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  if (confirmed != true) return;
+                                  try {
+                                    await supabase.requestAccountDeletion(
+                                      'Requested from Kwick app Support screen',
+                                    );
+                                    messenger.showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Account deletion request submitted.',
+                                        ),
+                                      ),
+                                    );
+                                    await authNotifier.signOut();
+                                  } catch (e) {
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text('Request failed: $e'),
+                                        backgroundColor: AppColors.error,
+                                      ),
+                                    );
+                                  }
+                                },
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: AppColors.error,
+                          ),
+                          label: const Text(
+                            'Request Account Deletion',
+                            style: TextStyle(color: AppColors.error),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

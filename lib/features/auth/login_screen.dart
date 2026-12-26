@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/validation/validators.dart';
+import '../../shared/services/supabase_service.dart';
 import '../../shared/widgets/app_text_field.dart';
 import '../../shared/widgets/primary_button.dart';
 import 'auth_controller.dart';
@@ -25,7 +26,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   void dispose() {
-    _emailController.disposeNavigator();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -186,7 +186,67 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               },
                             ),
                           ),
-                          const SizedBox(height: AppSpacing.lg),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () async {
+                                final messenger = ScaffoldMessenger.of(context);
+                                final resetController = TextEditingController(
+                                  text: _emailController.text.trim(),
+                                );
+                                final sent = await showDialog<bool>(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    title: const Text('Reset Password'),
+                                    content: TextField(
+                                      controller: resetController,
+                                      keyboardType: TextInputType.emailAddress,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Email Address',
+                                        hintText: 'your.name@example.com',
+                                      ),
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.pop(ctx, false),
+                                        child: const Text('Cancel'),
+                                      ),
+                                      ElevatedButton(
+                                        onPressed: () =>
+                                            Navigator.pop(ctx, true),
+                                        child: const Text('Send Link'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                final email = resetController.text.trim();
+                                resetController.dispose();
+                                if (sent != true || email.isEmpty) return;
+                                try {
+                                  await ref
+                                      .read(supabaseServiceProvider)
+                                      .resetPasswordForEmail(email);
+                                  messenger.showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Password reset link sent to your email.',
+                                      ),
+                                    ),
+                                  );
+                                } catch (e) {
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text('Reset failed: $e'),
+                                      backgroundColor: AppColors.error,
+                                    ),
+                                  );
+                                }
+                              },
+                              child: const Text('Forgot Password?'),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
 
                           PrimaryButton(
                             label: 'Sign In',
@@ -223,8 +283,4 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ),
     );
   }
-}
-
-extension on TextEditingController {
-  void disposeNavigator() {}
 }

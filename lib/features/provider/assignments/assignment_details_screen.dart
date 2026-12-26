@@ -152,41 +152,59 @@ class _AssignmentDetailsScreenState
     final priceController = TextEditingController(
       text: quotedPaise != null
           ? (quotedPaise / 100.0).toStringAsFixed(0)
-          : '350',
+          : '299',
     );
+    String paymentMethod = 'upi';
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Complete Service Job'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Confirm the final bill amount collected from the customer:',
-            ),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: priceController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                prefixText: '₹ ',
-                labelText: 'Final Amount (INR)',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Complete Service Job'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Confirm the final bill amount and payment method collected:',
               ),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: priceController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  prefixText: '₹ ',
+                  labelText: 'Final Amount (INR)',
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              DropdownButtonFormField<String>(
+                initialValue: paymentMethod,
+                decoration: const InputDecoration(labelText: 'Payment Method'),
+                items: const [
+                  DropdownMenuItem(value: 'upi', child: Text('UPI')),
+                  DropdownMenuItem(value: 'cash', child: Text('Cash')),
+                  DropdownMenuItem(value: 'card', child: Text('Card')),
+                ],
+                onChanged: (val) {
+                  if (val != null) {
+                    setDialogState(() => paymentMethod = val);
+                  }
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Confirm & Record Payment'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Confirm Completion'),
-          ),
-        ],
       ),
     );
 
@@ -194,6 +212,24 @@ class _AssignmentDetailsScreenState
       final amount = double.tryParse(priceController.text.trim()) ?? 0.0;
       final paise = CurrencyFormatter.rupeesToPaise(amount);
       await _progressJob(requestId, 'completed', paise);
+      try {
+        await ref
+            .read(supabaseServiceProvider)
+            .recordJobPayment(
+              requestId: requestId,
+              grossAmountMinor: paise,
+              paymentMethod: paymentMethod,
+            );
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Job completed, but payment logging failed: $e'),
+              backgroundColor: AppColors.warning,
+            ),
+          );
+        }
+      }
     }
   }
 
@@ -277,6 +313,47 @@ class _AssignmentDetailsScreenState
                               style: AppTextStyles.headingSmall,
                             ),
                             const Divider(height: 24.0),
+                            ref
+                                .watch(
+                                  requestCounterpartyContactProvider(req.id),
+                                )
+                                .when(
+                                  data: (contact) {
+                                    if (contact == null ||
+                                        (contact['full_name'] ?? '').isEmpty) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    return Padding(
+                                      padding: const EdgeInsets.only(
+                                        bottom: AppSpacing.md,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.person_outline,
+                                            color: AppColors.primary,
+                                            size: 22.0,
+                                          ),
+                                          const SizedBox(width: AppSpacing.sm),
+                                          Expanded(
+                                            child: Text(
+                                              (contact['phone'] ?? '')
+                                                      .isNotEmpty
+                                                  ? '${contact['full_name']} • ${contact['phone']}'
+                                                  : contact['full_name']!,
+                                              style: AppTextStyles.bodyLarge
+                                                  .copyWith(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                  loading: () => const SizedBox.shrink(),
+                                  error: (_, _) => const SizedBox.shrink(),
+                                ),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [

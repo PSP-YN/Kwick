@@ -68,7 +68,7 @@ class Validators {
     }
     // Pilot region warning/check
     if (cleaned != AppConfig.pilotPincode) {
-      return 'NexHelp pilot is currently operating in ${AppConfig.pilotPincode} (Bengaluru South).';
+      return 'Kwick pilot is currently operating in ${AppConfig.pilotPincode} (Bengaluru South).';
     }
     return null;
   }

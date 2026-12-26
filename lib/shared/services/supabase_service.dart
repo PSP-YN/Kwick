@@ -2,9 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/errors/failures.dart';
 import '../models/assignment.dart';
+import '../models/notification_item.dart';
 import '../models/provider_profile.dart';
 import '../models/review.dart';
 import '../models/service_area.dart';
+import '../models/service_catalog_item.dart';
 import '../models/service_category.dart';
 import '../models/service_request.dart';
 import '../models/support_ticket.dart';
@@ -38,35 +40,30 @@ class SupabaseService {
     UserRole initialRole = UserRole.customer,
   }) async {
     try {
-      final response = await client.auth.signUp(
+      // Only non-privileged roles are accepted by the DB handle_new_user() trigger.
+      final safeRole = initialRole == UserRole.provider
+          ? UserRole.provider.value
+          : UserRole.customer.value;
+
+      return await client.auth.signUp(
         email: email,
         password: password,
-        data: {'full_name': fullName, 'phone': phone},
+        data: {'full_name': fullName, 'phone': phone, 'role': safeRole},
       );
-
-      final user = response.user;
-      if (user != null) {
-        // Provision profile record
-        await client.from('profiles').upsert({
-          'id': user.id,
-          'full_name': fullName,
-          'phone': phone,
-          'email': email,
-          'account_status': 'active',
-        });
-
-        // Assign initial role
-        await client.from('user_roles').upsert({
-          'user_id': user.id,
-          'role': initialRole.value,
-        });
-      }
-
-      return response;
     } on AuthException catch (e) {
       throw AuthFailure(e.message, code: e.statusCode);
     } catch (e) {
       throw ServerFailure('Sign up failed: $e');
+    }
+  }
+
+  Future<void> resetPasswordForEmail(String email) async {
+    try {
+      await client.auth.resetPasswordForEmail(email);
+    } on AuthException catch (e) {
+      throw AuthFailure(e.message, code: e.statusCode);
+    } catch (e) {
+      throw ServerFailure('Failed to send reset link: $e');
     }
   }
 
@@ -293,7 +290,7 @@ class SupabaseService {
             'experience_years': experienceYears,
             'verification_status': 'pending',
             'availability_status': 'unavailable',
-          })
+          }, onConflict: 'profile_id')
           .select()
           .single();
 
@@ -304,7 +301,7 @@ class SupabaseService {
         'provider_id': providerId,
         'category_id': categoryId,
         'is_active': true,
-      });
+      }, onConflict: 'provider_id,category_id');
     } catch (e) {
       throw ServerFailure('Failed to submit provider onboarding: $e');
     }
@@ -377,6 +374,115 @@ class SupabaseService {
       throw ServerFailure(e.message, code: e.code);
     } catch (e) {
       throw ServerFailure('Failed to progress service order: $e');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Counterparty Contact, Revenue Payments & Compliance
+  // ---------------------------------------------------------------------------
+  Future<Map<String, String>?> getRequestCounterpartyContact(
+    String requestId,
+  ) async {
+    try {
+      final data = await client.rpc(
+        'get_request_counterparty_contact',
+        params: {'p_request_id': requestId},
+      );
+      if (data is List && data.isNotEmpty) {
+        final row = data.first as Map<String, dynamic>;
+        return {
+          'role_type': row['role_type']?.toString() ?? '',
+          'full_name': row['full_name']?.toString() ?? '',
+          'phone': row['phone']?.toString() ?? '',
+        };
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String> recordJobPayment({
+    required String requestId,
+    required int grossAmountMinor,
+    required String paymentMethod,
+    String gatewayProvider = 'direct_pilot',
+    String? gatewayPaymentId,
+  }) async {
+    try {
+      final response = await client.rpc(
+        'record_job_payment',
+        params: {
+          'p_request_id': requestId,
+          'p_gross_amount_minor': grossAmountMinor,
+          'p_payment_method': paymentMethod,
+          'p_gateway_provider': gatewayProvider,
+          'p_gateway_payment_id': gatewayPaymentId,
+        },
+      );
+      return response as String;
+    } on PostgrestException catch (e) {
+      throw ServerFailure(e.message, code: e.code);
+    } catch (e) {
+      throw ServerFailure('Failed to record payment: $e');
+    }
+  }
+
+  Future<void> requestAccountDeletion(String reason) async {
+    try {
+      await client.rpc(
+        'request_account_deletion',
+        params: {'p_reason': reason},
+      );
+    } on PostgrestException catch (e) {
+      throw ServerFailure(e.message, code: e.code);
+    } catch (e) {
+      throw ServerFailure('Failed to request account deletion: $e');
+    }
+  }
+
+  Future<List<ServiceCatalogItem>> getServiceCatalog(String categoryId) async {
+    try {
+      final data = await client
+          .from('service_catalog')
+          .select()
+          .eq('category_id', categoryId)
+          .eq('is_active', true)
+          .order('sort_order', ascending: true);
+
+      return (data as List)
+          .map((item) => ServiceCatalogItem.fromJson(item))
+          .toList();
+    } catch (e) {
+      throw ServerFailure('Failed to load rate card: $e');
+    }
+  }
+
+  Future<List<NotificationItem>> getUserNotifications(String userId) async {
+    try {
+      final data = await client
+          .from('notifications')
+          .select()
+          .eq('recipient_id', userId)
+          .order('created_at', ascending: false)
+          .limit(50);
+
+      return (data as List)
+          .map((item) => NotificationItem.fromJson(item))
+          .toList();
+    } catch (e) {
+      throw ServerFailure('Failed to load notifications: $e');
+    }
+  }
+
+  Future<void> markNotificationRead(String notificationId) async {
+    try {
+      await client
+          .from('notifications')
+          .update({'delivery_state': 'read'})
+          .eq('id', notificationId);
+    } catch (_) {
+      // Non-critical UI state update
     }
   }
 

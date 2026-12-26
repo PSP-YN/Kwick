@@ -71,6 +71,11 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
               label: const Text('Pro Mode'),
             ),
           IconButton(
+            icon: const Icon(Icons.notifications_outlined),
+            tooltip: 'Notifications',
+            onPressed: () => context.push('/notifications'),
+          ),
+          IconButton(
             icon: const Icon(Icons.logout_outlined),
             tooltip: 'Sign Out',
             onPressed: () =>
@@ -282,7 +287,7 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Why Choose NexHelp?',
+                      'Why Choose Kwick?',
                       style: AppTextStyles.headingSmall,
                     ),
                     const SizedBox(height: AppSpacing.md),
@@ -315,12 +320,17 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentNavIndex,
-        onDestinationSelected: (index) {
-          setState(() => _currentNavIndex = index);
+        onDestinationSelected: (index) async {
           if (index == 1) {
-            context.push('/customer/orders');
+            setState(() => _currentNavIndex = 1);
+            await context.push('/customer/orders');
+            if (mounted) setState(() => _currentNavIndex = 0);
           } else if (index == 2) {
-            context.push('/customer/support');
+            setState(() => _currentNavIndex = 2);
+            await context.push('/customer/support');
+            if (mounted) setState(() => _currentNavIndex = 0);
+          } else {
+            setState(() => _currentNavIndex = 0);
           }
         },
         destinations: const [

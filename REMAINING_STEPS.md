@@ -1,181 +1,89 @@
-# NexHelp — Remaining User Action Items & Production Launch Checklist
+# Kwick — Production Deployment & Startup Launch Guide
 
-> **Purpose:** Everything in the codebase (mobile app, authoritative database, security policies, operations portal, test suites, and CI workflows) is fully built and tested. This document contains **only** the external manual steps that you (the project owner) need to perform to launch NexHelp into production.
-
----
-
-## Quick Reference Summary
-
-| # | Action Item | Target Service | Est. Time |
-| :--- | :--- | :--- | :--- |
-| **1** | [Create Supabase Project & Push Migrations](#1-create-supabase-project--push-migrations) | Supabase Cloud (`ap-south-1`) | 10 mins |
-| **2** | [Bootstrap the First Admin User](#2-bootstrap-the-first-admin-user) | Supabase SQL Editor | 2 mins |
-| **3** | [Configure Indian SMS Gateway (OTP)](#3-configure-indian-sms-gateway-otp) | Twilio / MSG91 / Exotel | 15 mins |
-| **4** | [Deploy Operations Dashboard](#4-deploy-operations-dashboard) | Vercel / Cloudflare Pages | 5 mins |
-| **5** | [Create Android Release Keystore](#5-create-android-release-keystore) | Local Terminal | 5 mins |
-| **6** | [Build Production Android App Bundle (`.aab`)](#6-build-production-android-app-bundle-aab) | Local Terminal | 5 mins |
-| **7** | [Submit to Google Play Console](#7-submit-to-google-play-console) | Google Play Console | 30 mins |
-| **8** | [Build iOS App via GitHub Actions](#8-build-ios-app-via-github-actions) | GitHub Actions (macOS) | 15 mins |
-| **9** | [Onboard Initial Pilot Partners (560102)](#9-onboard-initial-pilot-partners-560102) | NexHelp Admin Portal | On-demand |
+> **Brand:** Kwick (`com.kwick.app`)  
+> **Initial Pilot Market:** Bengaluru South (`560102` — HSR Layout & Koramangala)  
+> **Revenue Model:** Transparent ₹199 inspection visit fee + standardized service rate card + **18% platform commission** recorded in exact integer paise (`public.payments`).
 
 ---
 
-## 1. Create Supabase Project & Push Migrations
+## 1. Pre-Deployment Checklist (What Is Ready vs. External Credentials)
 
-1. Go to [supabase.com](https://supabase.com) and create a new project (e.g. `nexhelp-prod`).
-2. Select Region: **`ap-south-1` (Mumbai, India)** for lowest latency in Bengaluru.
-3. Save your database password and retrieve your:
-   - **Project URL:** `https://<project-ref>.supabase.co`
-   - **Anon / Public Key:** `eyJhbGci...`
-4. From your terminal in `/home/psp/projects/NexHelp`:
+### Ready in This Repository
+- **Supabase PostgreSQL (`supabase/migrations/`):** 5 migrations including safe `auth.users` signup trigger, locked-down `bootstrap_admin`, strict RLS, counterparty contact RPC, override cleanup, standardized `service_catalog` rate card, `payments` / commission ledger, `request_account_deletion` RPC, `expire_stale_assignments` SLA worker, and automatic `notifications` trigger (**16/16 automated DB tests pass**).
+- **Kwick Ops Console (`admin/`):** Real Supabase Auth login gate (`admin` / `super_admin` check), schema-matched Dispatch Queue (with quoted price entry), Provider KYC Verification (with signed private Storage URLs), Support & Overrides, Revenue & Payouts ledger, and immutable Audit Logs — zero silent mock fallbacks.
+- **Public Legal / Store Compliance Pages (hosted inside `admin/`):** `/privacy`, `/terms`, and `/delete-account` (DPDP Act 2023 + Google Play + Apple App Store compliant).
+- **Kwick Mobile App (`lib/`, `android/`, `ios/`, `web/`):** Rebranded to **Kwick**, fixed signup trigger flow, fixed auth stream disposal, fixed order progress tracker, fixed bottom nav state, rejected/suspended partner states, Cash/UPI payment capture on job completion, in-app account deletion request, Android `key.properties` release signing, and debug-only cleartext traffic.
+- **Edge Function (`supabase/functions/expire-offers/`):** Automated 15-minute offer SLA expiry worker.
+
+---
+
+## 2. Step-by-Step Production Deployment
+
+### Step 1 — Create Supabase Production Project (`ap-south-1`, Mumbai)
+1. Create a new project at [supabase.com](https://supabase.com) in **`ap-south-1` (Mumbai)**.
+2. Link and push all 5 migrations:
    ```bash
-   # Login to your Supabase CLI account
    supabase login
-
-   # Link to your remote project
-   supabase link --project-ref <your-project-ref>
-
-   # Push all 4 migrations to production PostgreSQL
+   supabase link --project-ref <YOUR_PROJECT_REF>
    supabase db push
    ```
-5. Verify in Supabase Dashboard:
-   - All 15 tables appear under **Table Editor** with `RLS Enabled`.
-   - The two private buckets (`provider-documents`, `service-request-photos`) appear under **Storage**.
+3. Verify in Supabase Dashboard:
+   - All **17 tables** exist with **RLS Enabled**.
+   - Private buckets **`provider-documents`** and **`service-request-photos`** exist.
+   - `service_catalog` contains the 6 seeded Bengaluru rate-card services.
 
----
-
-## 2. Bootstrap the First Admin User
-
-To gain access to the **Operations Console** (`admin/`):
-
-1. Sign up a new user account with your email or phone number in Supabase (or via the NexHelp app).
-2. Go to **Supabase Dashboard $\to$ Authentication $\to$ Users** and copy your `User UID` (a UUID like `e7f2c610-...`).
-3. Open **SQL Editor** in Supabase Dashboard and run:
+### Step 2 — Bootstrap Your First `super_admin` Operator
+1. Sign up your founder email in **Supabase Dashboard → Authentication → Users** and copy the User UID.
+2. Run in **SQL Editor**:
    ```sql
-   -- Grants the user the admin role and logs to admin_audit_logs
    SELECT public.bootstrap_admin('PASTE_YOUR_USER_UUID_HERE');
    ```
-4. Confirm by running:
-   ```sql
-   SELECT u.full_name, r.role
-   FROM public.user_roles r
-   JOIN public.profiles u ON u.id = r.user_id
-   WHERE r.user_id = 'PASTE_YOUR_USER_UUID_HERE';
-   ```
-   It should return role `admin`.
+   *(Note: `bootstrap_admin` is revoked from `PUBLIC`/`anon`/`authenticated` and can only be executed from SQL Editor or `service_role`.)*
 
----
+### Step 3 — Deploy the SLA Expiry Edge Function
+```bash
+supabase secrets set CRON_SECRET=<RANDOM_SECRET>
+supabase functions deploy expire-offers --no-verify-jwt
+```
+Schedule a cron trigger (every 5 minutes) with header `x-cron-secret: <RANDOM_SECRET>`.
 
-## 3. Configure Indian SMS Gateway (OTP)
+### Step 4 — Deploy Kwick Ops Console & Legal Pages (`admin/`)
+1. Import `PSP-YN/Kwick` in **Vercel**.
+2. Set **Root Directory** to `admin`.
+3. Add environment variables:
+   - `NEXT_PUBLIC_SUPABASE_URL=https://<YOUR_PROJECT_REF>.supabase.co`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY=<YOUR_PRODUCTION_ANON_KEY>`
+4. Deploy and attach custom domains:
+   - `ops.kwick.in` → Ops Console (protected by login + `user_roles`)
+   - Legal URLs for Play Store / App Store: `https://ops.kwick.in/privacy`, `/terms`, `/delete-account`
 
-NexHelp authenticates Indian mobile numbers (+91). For production SMS OTP:
-
-1. In Supabase Dashboard, go to **Authentication $\to$ Providers $\to$ Phone**.
-2. Enable **Phone Provider**.
-3. Choose your SMS vendor:
-   - **Twilio / MSG91 / Exotel**: Enter Account SID, Auth Token, and Sender ID.
-   - For India, ensure your SMS template is registered on DLT with template: `Your NexHelp verification code is {{ .Code }}. Valid for 5 minutes.`
-4. Set OTP Expiry to **300 seconds (5 minutes)**.
-
-*(For testing prior to SMS setup, you can add Test Phone Numbers in Supabase Dashboard $\to$ Authentication $\to$ Providers $\to$ Phone $\to$ "Phone numbers for testing" with fixed OTP codes like `123456`).*
-
----
-
-## 4. Deploy Operations Dashboard
-
-Deploy the protected internal Next.js console (`admin/`) to Vercel or Cloudflare:
-
-1. Go to [vercel.com](https://vercel.com) $\to$ **Add New Project**.
-2. Import repository `PSP-YN/NexHelp`.
-3. Configure project settings:
-   - **Root Directory:** Click Edit and select `admin`.
-   - **Framework Preset:** Next.js.
-4. Add Environment Variables:
-   - `NEXT_PUBLIC_SUPABASE_URL`: `https://<your-project-ref>.supabase.co`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: `<your-production-anon-key>`
-5. Click **Deploy**.
-6. Open your deployment URL (e.g., `https://nexhelp-ops.vercel.app`) to access the Operations Console.
-
----
-
-## 5. Create Android Release Keystore
-
-Generate an official upload key for the Google Play Store:
-
-1. In your terminal, run:
+### Step 5 — Build & Publish Kwick Android App (`.aab`)
+1. Generate upload keystore:
    ```bash
    keytool -genkey -v -keystore android/app/upload-keystore.jks \
-     -alias nexhelp-upload \
-     -keyalg RSA \
-     -keysize 2048 \
-     -validity 10000
+     -alias kwick-upload -keyalg RSA -keysize 2048 -validity 10000
    ```
-2. Store the password safely in your password manager.
-3. Create `android/key.properties` (this file is git-ignored for security):
+2. Create `android/key.properties` (gitignored):
    ```properties
-   storePassword=YOUR_KEYSTORE_PASSWORD
+   storePassword=YOUR_STORE_PASSWORD
    keyPassword=YOUR_KEY_PASSWORD
-   keyAlias=nexhelp-upload
+   keyAlias=kwick-upload
    storeFile=upload-keystore.jks
    ```
+3. Build release bundle (`android/app/build.gradle.kts` automatically loads `key.properties`):
+   ```bash
+   flutter build appbundle --release \
+     --dart-define=SUPABASE_URL=https://<YOUR_PROJECT_REF>.supabase.co \
+     --dart-define=SUPABASE_ANON_KEY=<YOUR_PRODUCTION_ANON_KEY>
+   ```
+4. Upload `build/app/outputs/bundle/release/app-release.aab` to **Google Play Console** under `com.kwick.app`.
 
----
-
-## 6. Build Production Android App Bundle (`.aab`)
-
-Build the release bundle pointing to your live Supabase instance:
-
-```bash
-flutter build appbundle --release \
-  --dart-define=SUPABASE_URL=https://<your-project-ref>.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=<your-production-anon-key>
-```
-
-- Output path: `build/app/outputs/bundle/release/app-release.aab`
-- Size: ~18–25 MB (optimized release).
-
----
-
-## 7. Submit to Google Play Console
-
-1. Log in to [play.google.com/console](https://play.google.com/console).
-2. Create App:
-   - **App Name:** `NexHelp - Home Services`
-   - **Default Language:** English (India)
-   - **Category:** House & Home / Business
-3. Upload `build/app/outputs/bundle/release/app-release.aab` to **Internal Testing** or **Closed Testing**.
-4. Set App Content:
-   - Privacy Policy URL (point to your deployed policy or website).
-   - Target Audience: 18+.
-   - Declarations: Location / Storage for service photos.
-5. Release the pilot to testers in Bengaluru.
-
----
-
-## 8. Build iOS App via GitHub Actions
-
-Because this development workstation runs Linux Fedora, macOS/Xcode is not local. iOS builds are built via CI:
-
-1. In your GitHub repository (`PSP-YN/NexHelp`), go to **Settings $\to$ Secrets and variables $\to$ Actions**.
-2. Add the following repository secrets:
-   - `SUPABASE_URL`: `https://<your-project-ref>.supabase.co`
-   - `SUPABASE_ANON_KEY`: `<your-production-anon-key>`
-3. The included GitHub Actions workflow `.github/workflows/ci.yml` validates builds on push.
-4. For TestFlight distribution, add Apple Developer Team ID and Certificates to GitHub Secrets.
-
----
-
-## 9. Onboard Initial Pilot Partners (560102)
-
-For the initial launch in Bengaluru South (HSR Layout & Koramangala 560102):
-
-1. Have 5–10 trusted plumbers and electricians download the app and sign up as **Partner**.
-2. During onboarding, they select **Plumbing** or **Electrical**, input experience years, and upload government ID.
-3. Open the **Operations Console** (`/admin` $\to$ **Provider Verifications** tab):
-   - Review uploaded documents.
-   - Click **Approve Partner** and enter audit verification notes.
-4. Once approved, partners toggle their status to **Available** and can receive customer booking dispatches.
-
----
-
-*This document is the single source of truth for all remaining manual human steps. Everything else in the repository is built, tested, and ready.*
+### Step 6 — Start Generating Revenue (Bengaluru `560102` Pilot)
+1. **Before Day 1:** Register Pvt Ltd / LLP, open current bank account, apply for **Startup India (DPIIT)** & **GST** (consult CA on Section 9(5) / TCS e-commerce operator rules), and complete **TRAI DLT** registration for SMS OTP.
+2. **Pilot Pricing (seeded in `service_catalog`):**
+   - ₹199 Inspection Visit (adjustable against final repair)
+   - ₹249–₹399 standardized base jobs (parts extra with customer approval)
+   - **18% Kwick platform fee** tracked automatically in `public.payments`
+3. **Supply:** Onboard 10–15 verified plumbers & electricians in HSR Layout / Koramangala via the Kwick app and approve them in **Kwick Ops → Provider KYC**.
+4. **Payments Evolution:** Start Day 1 accepting **UPI / Cash on completion** (tracked automatically by `record_job_payment`), then plug in **Razorpay Route / Cashfree Easy Split** once merchant KYC approves.
+5. **Customer Acquisition:** Partner with HSR/Koramangala apartment RWAs (MyGate / NoBrokerHood), place QR flyers at local hardware shops, and offer a **30-day workmanship warranty** for repeat trust.

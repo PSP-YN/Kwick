@@ -5,7 +5,9 @@ import 'package:nexhelp/shared/models/assignment.dart';
 import 'package:nexhelp/shared/models/provider_profile.dart';
 import 'package:nexhelp/shared/models/review.dart';
 import 'package:nexhelp/shared/models/support_ticket.dart';
+import 'package:nexhelp/shared/models/notification_item.dart';
 import 'package:nexhelp/shared/models/service_area.dart';
+import 'package:nexhelp/shared/models/service_catalog_item.dart';
 
 void main() {
   group('Extended Domain Models Tests', () {
@@ -116,6 +118,48 @@ void main() {
 
       expect(area.pincode, equals('560102'));
       expect(area.isActive, isTrue);
+    });
+
+    test('ServiceCatalogItem parses paise price and inspection flag', () {
+      final item = ServiceCatalogItem.fromJson({
+        'id': 'cat-item-1',
+        'category_id': 'c0000000-0000-0000-0000-000000000001',
+        'title': 'Plumbing Inspection Visit',
+        'base_price_minor': 19900,
+        'is_inspection_fee': true,
+        'estimated_duration_mins': 30,
+        'is_active': true,
+        'sort_order': 1,
+      });
+
+      expect(item.basePriceMinor, equals(19900));
+      expect(item.isInspectionFee, isTrue);
+      expect(item.title, contains('Inspection'));
+    });
+
+    test('NotificationItem parses read state accurately', () {
+      final unread = NotificationItem.fromJson({
+        'id': 'n1',
+        'recipient_id': 'u1',
+        'notification_type': 'provider_assigned',
+        'title': 'Professional Assigned',
+        'body': 'Tap to view status.',
+        'delivery_state': 'pending',
+        'payload': {'request_id': 'r1'},
+        'created_at': '2026-12-26T10:00:00Z',
+      });
+      expect(unread.isRead, isFalse);
+
+      final read = NotificationItem.fromJson({
+        'id': 'n2',
+        'recipient_id': 'u1',
+        'notification_type': 'order_completed',
+        'title': 'Service Completed',
+        'body': 'Done.',
+        'delivery_state': 'read',
+        'created_at': '2026-12-26T10:00:00Z',
+      });
+      expect(read.isRead, isTrue);
     });
   });
 }

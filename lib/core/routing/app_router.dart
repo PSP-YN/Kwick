@@ -10,6 +10,7 @@ import '../../features/customer/order_history/order_details_screen.dart';
 import '../../features/customer/order_history/order_history_screen.dart';
 import '../../features/customer/reviews/review_screen.dart';
 import '../../features/customer/support/support_screen.dart';
+import '../../features/notifications/notifications_screen.dart';
 import '../../features/provider/assignments/assignment_details_screen.dart';
 import '../../features/provider/onboarding/provider_onboarding_screen.dart';
 import '../../features/provider/provider_home_screen.dart';
@@ -107,6 +108,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final assignmentId = state.pathParameters['assignmentId']!;
           return AssignmentDetailsScreen(assignmentId: assignmentId);
         },
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (context, state) => const NotificationsScreen(),
       ),
     ],
   );

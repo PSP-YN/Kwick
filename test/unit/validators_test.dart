@@ -37,7 +37,7 @@ void main() {
       expect(Validators.validatePincode('123'), isNotNull);
       expect(
         Validators.validatePincode('110001'),
-        contains('NexHelp pilot is currently operating'),
+        contains('Kwick pilot is currently operating'),
       );
       expect(Validators.validatePincode(AppConfig.pilotPincode), isNull);
     });

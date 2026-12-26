@@ -1,13 +1,13 @@
-# NexHelp — Production-Ready Home Services Marketplace
+# Kwick — Home Services Marketplace
 
-NexHelp is a curated, trust-first home-services marketplace connecting customers with verified local service professionals (initial pilot: Plumbing and Electrical in Bengaluru, Karnataka, India).
+**Kwick** (`com.kwick.app`) is a curated, trust-first home-services marketplace connecting customers with verified local plumbers and electricians (initial pilot: Bengaluru South `560102`, HSR Layout & Koramangala).
 
 The system consists of:
-1. **Flutter Mobile Application (`lib/`):** A single codebase providing role-aware customer and service provider experiences.
-2. **PostgreSQL & Supabase (`supabase/`):** Authoritative backend engine with Row-Level Security (RLS), atomic stored procedures (`SECURITY DEFINER`), and private file storage.
-3. **Internal Operations Dashboard (`admin/`):** A protected Next.js web application for manual provider verification, assignment dispatch, order tracking, and dispute management.
+1. **Flutter Mobile Application (`lib/`):** Unified customer & service partner app with bookings, rate card, notifications, reviews, support, Cash/UPI payment capture, and in-app account deletion.
+2. **PostgreSQL & Supabase (`supabase/`):** 5 migrations with Row-Level Security (RLS), `SECURITY DEFINER` RPCs, safe signup trigger, counterparty contact lookup, `service_catalog` rate card, `payments` 18% commission ledger, and Edge Functions (`expire-offers`, `notify-push`).
+3. **Kwick Ops Console (`admin/`):** Auth-protected Next.js 16 dashboard for dispatch, KYC verification (signed URLs), disputes/overrides, revenue/payouts, audit logs, and public `/privacy`, `/terms`, `/delete-account` compliance pages.
 
-> 🚀 **Ready for Production:** All code, database migrations, security policies, and 50 automated tests are 100% complete and passing. For the exact manual human steps (Supabase project creation, SMS gateway, Play Store release), refer to the single checklist in **[REMAINING_STEPS.md](REMAINING_STEPS.md)**.
+> 🚀 **Deployment & Startup Launch Checklist:** Follow **[REMAINING_STEPS.md](REMAINING_STEPS.md)** for Supabase cloud push, Vercel deploy, Play Store release signing, GST/legal setup, and Day-1 revenue launch.
 
 ---
 

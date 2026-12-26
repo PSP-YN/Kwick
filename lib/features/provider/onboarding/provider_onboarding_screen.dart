@@ -131,6 +131,10 @@ class _ProviderOnboardingScreenState
                             Text(
                               prov.isApproved
                                   ? 'You are Verified & Approved!'
+                                  : prov.verificationStatus.value == 'rejected'
+                                  ? 'Application Rejected'
+                                  : prov.verificationStatus.value == 'suspended'
+                                  ? 'Account Suspended'
                                   : 'Application Under Review',
                               style: AppTextStyles.headingMedium,
                               textAlign: TextAlign.center,
@@ -139,6 +143,10 @@ class _ProviderOnboardingScreenState
                             Text(
                               prov.isApproved
                                   ? 'You can now go online to accept incoming job requests in Bengaluru South.'
+                                  : prov.verificationStatus.value == 'rejected'
+                                  ? 'Your application could not be approved. Please contact Kwick operations support for details.'
+                                  : prov.verificationStatus.value == 'suspended'
+                                  ? 'Your partner account is currently suspended. Please contact Kwick support.'
                                   : 'Thank you for submitting your trade profile. Our operations team is reviewing your background and contact info.',
                               style: AppTextStyles.bodyMedium,
                               textAlign: TextAlign.center,
@@ -349,7 +357,7 @@ class _ProviderOnboardingScreenState
                               onChanged: (val) =>
                                   setState(() => _agreedToTerms = val ?? false),
                               title: Text(
-                                'I agree to the NexHelp Partner Terms of Service and consent to background checks.',
+                                'I agree to the Kwick Partner Terms of Service and consent to background checks.',
                                 style: AppTextStyles.bodySmall,
                               ),
                               controlAffinity: ListTileControlAffinity.leading,

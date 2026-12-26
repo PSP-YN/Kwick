@@ -66,7 +66,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Join NexHelp', style: AppTextStyles.headingLarge),
+                Text('Join Kwick', style: AppTextStyles.headingLarge),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   'Book verified home services or offer your skills as a professional',
